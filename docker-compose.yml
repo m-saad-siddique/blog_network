@@ -1,0 +1,110 @@
+# ============================================
+# BlogNet AI — Docker Compose
+# ============================================
+# Run: docker-compose up --build
+# All services on a single network
+
+services:
+  # ── Next.js Frontend ──────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    container_name: blognet-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}
+      - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+      - BACKEND_URL=http://backend:8000
+      - NODE_ENV=${NODE_ENV:-development}
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      - backend
+    networks:
+      - blognet
+
+  # ── FastAPI Backend ───────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: blognet-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}
+      - SUPABASE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - REDIS_URL=redis://redis:6379/0
+      - CLAUDE_API_KEY=${CLAUDE_API_KEY}
+      - BACKEND_CORS_ORIGINS=${BACKEND_CORS_ORIGINS:-http://localhost:3000,http://localhost}
+    depends_on:
+      - redis
+    networks:
+      - blognet
+
+  # ── Celery Worker ─────────────────────────
+  worker:
+    build:
+      context: ./workers
+      dockerfile: Dockerfile
+    container_name: blognet-worker
+    restart: unless-stopped
+    environment:
+      - SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}
+      - SUPABASE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - REDIS_URL=redis://redis:6379/0
+      - CLAUDE_API_KEY=${CLAUDE_API_KEY}
+      - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY}
+      - SERP_API_KEY=${SERP_API_KEY}
+      - RESEND_API_KEY=${RESEND_API_KEY}
+    depends_on:
+      - redis
+    networks:
+      - blognet
+
+  # ── Redis ─────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: blognet-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    networks:
+      - blognet
+
+  # ── Caddy Reverse Proxy ───────────────────
+  caddy:
+    image: caddy:2-alpine
+    container_name: blognet-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - blognet
+
+volumes:
+  redis_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  blognet:
+    driver: bridge

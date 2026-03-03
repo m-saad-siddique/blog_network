@@ -1,0 +1,15 @@
+# BlogNet AI
+node_modules/
+.next/
+__pycache__/
+*.pyc
+.env
+.env.local
+.env.*.local
+!.env.example
+.DS_Store
+*.log
+dist/
+build/
+.celery/
+

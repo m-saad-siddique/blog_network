@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BlogNet AI — Architecture & Implementation</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #06060b;
+    --surface: #0d0d14;
+    --surface2: #12121c;
+    --surface3: #181824;
+    --border: #1a1a2e;
+    --border-glow: rgba(124,106,255,0.25);
+    --accent: #7c6aff;
+    --accent-light: #9d8fff;
+    --green: #6affd4;
+    --red: #ff6a6a;
+    --yellow: #ffc864;
+    --blue: #64b5f6;
+    --pink: #ff6ab5;
+    --text: #e4e4f0;
+    --text2: #9090b0;
+    --text3: #5a5a7a;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Inter', -apple-system, sans-serif;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: var(--sans); font-size: 15px; line-height: 1.6;
+    overflow-x: hidden;
+  }
+  body::before {
+    content:''; position:fixed; inset:0; z-index:1000; pointer-events:none; opacity:0.25;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  }
+
+  /* NAV */
+  .topbar {
+    position:fixed; top:0; left:0; right:0; z-index:100;
+    background: rgba(6,6,11,0.85); backdrop-filter: blur(24px);
+    border-bottom: 1px solid var(--border); padding: 14px 40px;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .logo { font-size:20px; font-weight:800; letter-spacing:-0.5px; }
+  .logo span { color: var(--accent); }
+  .topbar-tag { font-family:var(--mono); font-size:10px; color:var(--text3); letter-spacing:2px; text-transform:uppercase; }
+  .topbar-links { display:flex; gap:6px; }
+  .topbar-links a {
+    padding:6px 14px; border-radius:8px; font-size:12px; font-weight:500;
+    color:var(--text2); text-decoration:none; transition: all 0.15s;
+    font-family: var(--mono);
+  }
+  .topbar-links a:hover { background:var(--surface2); color:var(--text); }
+
+  /* HERO */
+  .hero {
+    padding: 140px 40px 80px; text-align:center;
+    position:relative; overflow:hidden;
+  }
+  .hero::before {
+    content:''; position:absolute; inset:0;
+    background:
+      radial-gradient(ellipse 50% 60% at 50% 30%, rgba(124,106,255,0.08), transparent),
+      radial-gradient(ellipse 40% 50% at 70% 70%, rgba(106,255,212,0.04), transparent),
+      radial-gradient(ellipse 30% 40% at 20% 60%, rgba(255,106,106,0.03), transparent);
+  }
+  .hero-tag {
+    font-family:var(--mono); font-size:11px; letter-spacing:3px; text-transform:uppercase;
+    color:var(--accent); margin-bottom:20px; position:relative;
+  }
+  .hero h1 {
+    font-size: clamp(36px,5vw,64px); font-weight:900; line-height:1.05;
+    letter-spacing:-2px; margin-bottom:16px; position:relative;
+  }
+  .hero h1 em {
+    font-style:normal;
+    background: linear-gradient(135deg, var(--accent), var(--green));
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+  }
+  .hero-sub { color:var(--text2); font-size:16px; max-width:550px; margin:0 auto; position:relative; }
+
+  /* CONTAINER */
+  .container { max-width: 1100px; margin: 0 auto; padding: 0 40px; }
+  .section {
+    padding: 80px 0;
+    border-top: 1px solid var(--border);
+    opacity:1; transform:translateY(0);
+    transition: opacity 0.5s, transform 0.5s;
+  }
+  .section.will-animate { opacity:0; transform:translateY(20px); }
+  .section.will-animate.visible { opacity:1; transform:translateY(0); }
+  .stag {
+    font-family:var(--mono); font-size:10px; letter-spacing:3px;
+    text-transform:uppercase; color:var(--accent); margin-bottom:10px;
+  }
+  .stitle { font-size:32px; font-weight:800; letter-spacing:-1px; margin-bottom:6px; }
+  .ssub { color:var(--text2); font-size:14px; margin-bottom:48px; max-width:550px; }
+
+  /* FLOW DIAGRAM */
+  .flow-diagram {
+    background: var(--surface); border:1px solid var(--border);
+    border-radius:16px; padding:48px 40px; overflow-x:auto;
+    position:relative;
+  }
+  .flow-diagram::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:2px;
+    background: linear-gradient(90deg, var(--accent), var(--green), var(--yellow));
+    border-radius:16px 16px 0 0;
+  }
+  .flow-row {
+    display:flex; justify-content:center; align-items:center;
+    flex-wrap:wrap; gap:12px; margin-bottom:0;
+  }
+  .flow-box {
+    border:1px solid var(--border); border-radius:12px; padding:14px 22px;
+    text-align:center; font-family:var(--mono); font-size:12px;
+    min-width:140px; transition: border-color 0.2s, transform 0.2s;
+    position:relative;
+  }
+  .flow-box:hover { transform:translateY(-2px); }
+  .flow-box small { display:block; font-family:var(--sans); opacity:0.6; font-size:10px; margin-top:4px; }
+  .flow-box.purple { background:rgba(124,106,255,0.1); border-color:rgba(124,106,255,0.3); color:var(--accent); }
+  .flow-box.green { background:rgba(106,255,212,0.08); border-color:rgba(106,255,212,0.25); color:var(--green); }
+  .flow-box.red { background:rgba(255,106,106,0.08); border-color:rgba(255,106,106,0.25); color:var(--red); }
+  .flow-box.yellow { background:rgba(255,200,100,0.08); border-color:rgba(255,200,100,0.25); color:var(--yellow); }
+  .flow-box.blue { background:rgba(100,181,246,0.08); border-color:rgba(100,181,246,0.25); color:var(--blue); }
+  .flow-box.wide { min-width:500px; }
+  .flow-arrow {
+    display:flex; flex-direction:column; align-items:center; padding:10px 0;
+    color:var(--text3); font-size:16px;
+  }
+  .flow-arrow-label { font-family:var(--mono); font-size:9px; letter-spacing:1px; color:var(--text3); margin:2px 0; }
+
+  /* FILE TREE */
+  .file-tree {
+    background: var(--surface); border:1px solid var(--border);
+    border-radius:12px; padding:28px 32px;
+    font-family: var(--mono); font-size:13px; line-height:1.9;
+    overflow-x: auto; white-space: nowrap;
+  }
+  .ft-dir { color:var(--accent); font-weight:500; }
+  .ft-file { color:var(--text2); }
+  .ft-new { color:var(--green); }
+  .ft-tag {
+    display:inline-block; font-size:9px; padding:1px 6px;
+    border-radius:4px; margin-left:8px; letter-spacing:1px;
+    text-transform:uppercase; vertical-align:middle;
+  }
+  .ft-tag-next { background:rgba(100,181,246,0.15); color:var(--blue); }
+  .ft-tag-py { background:rgba(255,200,100,0.15); color:var(--yellow); }
+  .ft-tag-docker { background:rgba(106,255,212,0.12); color:var(--green); }
+  .ft-tag-config { background:rgba(124,106,255,0.12); color:var(--accent); }
+
+  /* CARDS */
+  .card-grid {
+    display:grid; grid-template-columns:repeat(auto-fill, minmax(300px,1fr));
+    gap:16px;
+  }
+  .card {
+    background:var(--surface2); border:1px solid var(--border);
+    border-radius:14px; padding:28px;
+    transition: border-color 0.25s, transform 0.25s;
+  }
+  .card:hover { border-color:var(--border-glow); transform:translateY(-3px); }
+  .card-icon { font-size:28px; margin-bottom:12px; }
+  .card-title { font-size:16px; font-weight:700; margin-bottom:6px; }
+  .card-body { font-size:13px; color:var(--text2); line-height:1.7; }
+
+  /* ROUTE TABLE */
+  .route-table {
+    width:100%; border-collapse:collapse; font-size:13px;
+  }
+  .route-table th {
+    text-align:left; padding:10px 14px;
+    font-family:var(--mono); font-size:9px; letter-spacing:2px;
+    text-transform:uppercase; color:var(--text3);
+    border-bottom:1px solid var(--border);
+  }
+  .route-table td {
+    padding:12px 14px; border-bottom:1px solid var(--border);
+    vertical-align:top;
+  }
+  .route-table tr:hover td { background:var(--surface); }
+  .route-table td:first-child { font-family:var(--mono); color:var(--green); font-weight:500; white-space:nowrap; }
+  .route-table td:nth-child(2) { color:var(--text); font-weight:500; }
+  .route-table td:nth-child(3) { color:var(--text2); }
+
+  .method {
+    display:inline-block; font-family:var(--mono); font-size:10px; font-weight:600;
+    padding:2px 8px; border-radius:4px; letter-spacing:0.5px;
+  }
+  .method-get { background:rgba(106,255,212,0.12); color:var(--green); }
+  .method-post { background:rgba(100,181,246,0.12); color:var(--blue); }
+  .method-patch { background:rgba(255,200,100,0.12); color:var(--yellow); }
+
+  /* STATUS BADGES */
+  .badge {
+    display:inline-block; padding:2px 8px; border-radius:4px;
+    font-family:var(--mono); font-size:10px; letter-spacing:0.5px;
+  }
+  .badge-done { background:rgba(106,255,212,0.12); color:var(--green); }
+  .badge-stub { background:rgba(255,200,100,0.12); color:var(--yellow); }
+  .badge-todo { background:rgba(255,106,106,0.12); color:var(--red); }
+
+  /* PIPELINE */
+  .pipeline-step {
+    display:flex; gap:24px; position:relative;
+  }
+  .pipeline-step::before {
+    content:''; position:absolute; left:19px; top:44px; bottom:-1px;
+    width:2px; background: linear-gradient(to bottom, var(--accent), transparent);
+  }
+  .pipeline-step:last-child::before { display:none; }
+  .step-num {
+    width:40px; height:40px; border-radius:50%;
+    background:var(--surface2); border:2px solid var(--accent);
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--mono); font-size:13px; font-weight:500;
+    color:var(--accent); flex-shrink:0; z-index:1;
+  }
+  .step-body { flex:1; padding-bottom:36px; }
+  .step-title { font-size:17px; font-weight:700; margin-bottom:4px; }
+  .step-desc { font-size:13px; color:var(--text2); line-height:1.6; }
+
+  /* DOCKER SERVICES */
+  .docker-grid {
+    display:grid; grid-template-columns:repeat(auto-fill, minmax(180px,1fr));
+    gap:12px;
+  }
+  .docker-card {
+    background:var(--surface2); border:1px solid var(--border);
+    border-radius:12px; padding:20px; text-align:center;
+    transition: border-color 0.2s;
+  }
+  .docker-card:hover { border-color: var(--green); }
+  .docker-card .dc-icon { font-size:28px; margin-bottom:8px; }
+  .docker-card .dc-name { font-family:var(--mono); font-size:13px; font-weight:600; color:var(--text); margin-bottom:2px; }
+  .docker-card .dc-port { font-family:var(--mono); font-size:11px; color:var(--green); }
+  .docker-card .dc-desc { font-size:11px; color:var(--text3); margin-top:6px; }
+
+  /* TECH PILLS */
+  .tech-row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+  .tech-pill {
+    padding:6px 14px; border-radius:20px;
+    border:1px solid var(--border); font-family:var(--mono);
+    font-size:12px; color:var(--text2);
+  }
+
+  /* CODE BLOCK */
+  .code {
+    background:#07070e; border:1px solid var(--border); border-radius:10px;
+    padding:20px 24px; font-family:var(--mono); font-size:12px; line-height:1.8;
+    overflow-x:auto; margin:16px 0; color:var(--text2);
+  }
+  .code .kw { color:var(--accent); }
+  .code .str { color:var(--green); }
+  .code .cm { color:var(--text3); font-style:italic; }
+  .code .fn { color:var(--yellow); }
+
+  /* FOOTER */
+  .footer {
+    border-top:1px solid var(--border); padding:32px 0;
+    text-align:center; font-size:12px; color:var(--text3);
+    font-family:var(--mono);
+  }
+
+  @media (max-width:768px) {
+    .topbar { padding:12px 20px; }
+    .topbar-links { display:none; }
+    .hero { padding:120px 20px 60px; }
+    .container { padding: 0 20px; }
+    .flow-box.wide { min-width:280px; }
+    .card-grid { grid-template-columns:1fr; }
+    .docker-grid { grid-template-columns:repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<div class="topbar">
+  <div>
+    <div class="logo">Blog<span>Net</span> AI</div>
+  </div>
+  <div class="topbar-tag">Phase 1 — Implementation Report</div>
+  <div class="topbar-links">
+    <a href="#architecture">Architecture</a>
+    <a href="#docker">Docker</a>
+    <a href="#files">Files</a>
+    <a href="#routes">Routes</a>
+    <a href="#flows">Flows</a>
+    <a href="#status">Status</a>
+  </div>
+</div>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-tag">// Technical Implementation Report</div>
+  <h1>BlogNet AI<br><em>Foundation Build</em></h1>
+  <p class="hero-sub">Phase 1 implementation details — project structure, Docker orchestration, routing architecture, and data flow diagrams.</p>
+</section>
+
+<!-- ============================================ -->
+<!-- ARCHITECTURE DIAGRAM -->
+<!-- ============================================ -->
+<section class="section" id="architecture">
+  <div class="container">
+    <div class="stag">// 01 — System Architecture</div>
+    <h2 class="stitle">How Everything Connects</h2>
+    <p class="ssub">Five Docker services orchestrated by Docker Compose, fronted by Caddy reverse proxy.</p>
+
+    <div class="flow-diagram">
+
+      <!-- Edge: User -->
+      <div class="flow-row">
+        <div class="flow-box purple" style="min-width:300px;">🌐 &nbsp; Visitor / Admin Browser<small>blognet.ai or blog-domain.com</small></div>
+      </div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">HTTP / HTTPS</div></div>
+
+      <!-- Cloudflare -->
+      <div class="flow-row">
+        <div class="flow-box green wide">☁️ &nbsp; Cloudflare Edge — DNS + CDN + DDoS + SSL Proxy<small>Free tier · Caches static assets globally</small></div>
+      </div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">Proxied traffic → VPS IP</div></div>
+
+      <!-- Caddy -->
+      <div class="flow-row">
+        <div class="flow-box blue wide">⚙️ &nbsp; Caddy Reverse Proxy — :80 / :443<small>/api/* → FastAPI :8000 &nbsp; | &nbsp; Everything else → Next.js :3000</small></div>
+      </div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">Path-based routing</div></div>
+
+      <!-- App Layer -->
+      <div class="flow-row">
+        <div class="flow-box purple" style="min-width:240px;">⚛️ Next.js 14 Frontend<small>:3000 · Landing · Auth · Dashboard</small></div>
+        <div class="flow-box yellow" style="min-width:240px;">🐍 FastAPI Backend<small>:8000 · REST API · AI Job Triggers</small></div>
+      </div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">Supabase Client SDK &nbsp; | &nbsp; Celery Tasks</div></div>
+
+      <!-- Data Layer -->
+      <div class="flow-row">
+        <div class="flow-box green" style="min-width:180px;">🗄️ Supabase<small>Database · Auth · Storage</small></div>
+        <div class="flow-box red" style="min-width:180px;">⚡ Redis<small>:6379 · Queue + Cache</small></div>
+        <div class="flow-box yellow" style="min-width:180px;">🤖 Celery Worker<small>AI Agent Tasks</small></div>
+      </div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">External API calls</div></div>
+
+      <!-- External -->
+      <div class="flow-row">
+        <div class="flow-box blue" style="min-width:110px; font-size:11px;">Claude API<small>Content AI</small></div>
+        <div class="flow-box blue" style="min-width:110px; font-size:11px;">ElevenLabs<small>TTS</small></div>
+        <div class="flow-box blue" style="min-width:110px; font-size:11px;">SerpAPI<small>Keywords</small></div>
+        <div class="flow-box blue" style="min-width:110px; font-size:11px;">YouTube<small>Shorts</small></div>
+        <div class="flow-box blue" style="min-width:110px; font-size:11px;">Resend<small>Email</small></div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ============================================ -->
+<!-- DOCKER SERVICES -->
+<!-- ============================================ -->
+<section class="section" id="docker">
+  <div class="container">
+    <div class="stag">// 02 — Docker Compose Services</div>
+    <h2 class="stitle">One Command, Everything Runs</h2>
+    <p class="ssub"><code style="background:var(--surface2);border:1px solid var(--border);padding:3px 10px;border-radius:6px;font-family:var(--mono);font-size:13px;color:var(--green);">docker-compose up --build</code></p>
+
+    <div class="docker-grid">
+      <div class="docker-card">
+        <div class="dc-icon">⚛️</div>
+        <div class="dc-name">frontend</div>
+        <div class="dc-port">:3000</div>
+        <div class="dc-desc">Next.js 14 · App Router · Tailwind CSS · Supabase Auth</div>
+      </div>
+      <div class="docker-card">
+        <div class="dc-icon">🐍</div>
+        <div class="dc-name">backend</div>
+        <div class="dc-port">:8000</div>
+        <div class="dc-desc">FastAPI · REST API · Swagger Docs at /api/docs</div>
+      </div>
+      <div class="docker-card">
+        <div class="dc-icon">🤖</div>
+        <div class="dc-name">worker</div>
+        <div class="dc-port">—</div>
+        <div class="dc-desc">Celery · 2 Workers · Keyword + Content Agents</div>
+      </div>
+      <div class="docker-card">
+        <div class="dc-icon">⚡</div>
+        <div class="dc-name">redis</div>
+        <div class="dc-port">:6379</div>
+        <div class="dc-desc">Redis 7 Alpine · Job Queue · Cache · AOF Persistence</div>
+      </div>
+      <div class="docker-card">
+        <div class="dc-icon">🔒</div>
+        <div class="dc-name">caddy</div>
+        <div class="dc-port">:80 :443</div>
+        <div class="dc-desc">Reverse Proxy · Auto-SSL · Path-based Routing</div>
+      </div>
+    </div>
+
+    <div class="code" style="margin-top:32px;">
+      <span class="cm"># Start all services</span><br>
+      <span class="fn">docker-compose</span> up --build -d<br><br>
+      <span class="cm"># View logs</span><br>
+      <span class="fn">docker-compose</span> logs -f frontend<br>
+      <span class="fn">docker-compose</span> logs -f backend<br>
+      <span class="fn">docker-compose</span> logs -f worker<br><br>
+      <span class="cm"># Stop everything</span><br>
+      <span class="fn">docker-compose</span> down
+    </div>
+  </div>
+</section>
+
+<!-- ============================================ -->
+<!-- FILE STRUCTURE -->
+<!-- ============================================ -->
+<section class="section" id="files">
+  <div class="container">
+    <div class="stag">// 03 — Project File Structure</div>
+    <h2 class="stitle">What's Been Built</h2>
+    <p class="ssub">48 files created across frontend, backend, workers, and infrastructure.</p>
+
+    <div class="file-tree">
+<span class="ft-dir">blog_network/</span><br>
+├── <span class="ft-new">.env.example</span> <span class="ft-tag ft-tag-config">CONFIG</span><br>
+├── <span class="ft-new">.gitignore</span><br>
+├── <span class="ft-new">docker-compose.yml</span> <span class="ft-tag ft-tag-docker">DOCKER</span> ← Orchestrates 5 services<br>
+│<br>
+├── <span class="ft-dir">infra/</span><br>
+│   └── <span class="ft-new">Caddyfile</span> <span class="ft-tag ft-tag-docker">PROXY</span> ← /api/* → backend, * → frontend<br>
+│<br>
+├── <span class="ft-dir">frontend/</span> <span class="ft-tag ft-tag-next">NEXT.JS 14</span><br>
+│   ├── <span class="ft-new">Dockerfile</span> <span class="ft-tag ft-tag-docker">DOCKER</span><br>
+│   ├── <span class="ft-file">package.json</span> ← Next.js + Supabase SSR<br>
+│   ├── <span class="ft-file">next.config.ts</span> ← output: "standalone"<br>
+│   └── <span class="ft-dir">src/</span><br>
+│       ├── <span class="ft-new">middleware.ts</span> ← Auth check on every request<br>
+│       ├── <span class="ft-dir">lib/supabase/</span><br>
+│       │   ├── <span class="ft-new">client.ts</span> ← Browser Supabase client<br>
+│       │   ├── <span class="ft-new">server.ts</span> ← Server Supabase client (cookies)<br>
+│       │   └── <span class="ft-new">middleware.ts</span> ← Session refresh + route protection<br>
+│       └── <span class="ft-dir">app/</span><br>
+│           ├── <span class="ft-new">layout.tsx</span> ← Root layout + metadata<br>
+│           ├── <span class="ft-new">globals.css</span> ← Design system (dark theme, glass, animations)<br>
+│           ├── <span class="ft-new">page.tsx</span> ← 🎨 Landing page (hero + features + steps)<br>
+│           ├── <span class="ft-dir">auth/</span><br>
+│           │   ├── <span class="ft-dir">login/</span><br>
+│           │   │   └── <span class="ft-new">page.tsx</span> ← 🔑 Email + password login<br>
+│           │   ├── <span class="ft-dir">signup/</span><br>
+│           │   │   └── <span class="ft-new">page.tsx</span> ← 📝 Create account<br>
+│           │   └── <span class="ft-dir">signout/</span><br>
+│           │       └── <span class="ft-new">route.ts</span> ← POST → sign out + redirect<br>
+│           └── <span class="ft-dir">dashboard/</span><br>
+│               ├── <span class="ft-new">layout.tsx</span> ← 📊 Sidebar nav + user info<br>
+│               └── <span class="ft-new">page.tsx</span> ← Dashboard overview (stats + empty state)<br>
+│<br>
+├── <span class="ft-dir">backend/</span> <span class="ft-tag ft-tag-py">FASTAPI</span><br>
+│   ├── <span class="ft-new">Dockerfile</span> <span class="ft-tag ft-tag-docker">DOCKER</span><br>
+│   ├── <span class="ft-new">requirements.txt</span><br>
+│   ├── <span class="ft-new">main.py</span> ← FastAPI app + CORS + router mounting<br>
+│   └── <span class="ft-dir">app/</span><br>
+│       ├── <span class="ft-new">config.py</span> ← Pydantic settings from env vars<br>
+│       └── <span class="ft-dir">routers/</span><br>
+│           ├── <span class="ft-new">health.py</span> ← GET /api/v1/health<br>
+│           ├── <span class="ft-new">sites.py</span> ← CRUD for blog sites<br>
+│           ├── <span class="ft-new">posts.py</span> ← CRUD for blog posts<br>
+│           └── <span class="ft-new">content.py</span> ← AI job trigger endpoints<br>
+│<br>
+└── <span class="ft-dir">workers/</span> <span class="ft-tag ft-tag-py">CELERY</span><br>
+    ├── <span class="ft-new">Dockerfile</span> <span class="ft-tag ft-tag-docker">DOCKER</span><br>
+    ├── <span class="ft-new">requirements.txt</span><br>
+    ├── <span class="ft-new">celery_app.py</span> ← Redis broker + Beat schedule<br>
+    └── <span class="ft-dir">agents/</span><br>
+        ├── <span class="ft-new">keyword_agent.py</span> ← Weekly keyword research task<br>
+        └── <span class="ft-new">content_agent.py</span> ← Daily article generation task<br>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================ -->
+<!-- ROUTE MAP -->
+<!-- ============================================ -->
+<section class="section" id="routes">
+  <div class="container">
+    <div class="stag">// 04 — Route Map</div>
+    <h2 class="stitle">All Application Routes</h2>
+    <p class="ssub">Frontend pages and backend API endpoints.</p>
+
+    <h3 style="font-size:18px; font-weight:700; margin-bottom:16px;">🌐 Frontend Routes (Next.js)</h3>
+    <table class="route-table">
+      <thead><tr><th>Route</th><th>Page</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>/</td><td>Landing Page — animated hero, features, CTA</td><td><span class="badge badge-done">Built</span></td></tr>
+        <tr><td>/auth/login</td><td>Email + Password login via Supabase Auth</td><td><span class="badge badge-done">Built</span></td></tr>
+        <tr><td>/auth/signup</td><td>Create account (name, email, password)</td><td><span class="badge badge-done">Built</span></td></tr>
+        <tr><td>/auth/signout</td><td>Server-side sign out + redirect</td><td><span class="badge badge-done">Built</span></td></tr>
+        <tr><td>/dashboard</td><td>Overview — stats, empty state, activity</td><td><span class="badge badge-done">Built</span></td></tr>
+        <tr><td>/dashboard/sites</td><td>List and manage blog sites</td><td><span class="badge badge-todo">Next</span></td></tr>
+        <tr><td>/dashboard/posts</td><td>Content queue across all sites</td><td><span class="badge badge-todo">Next</span></td></tr>
+        <tr><td>/dashboard/analytics</td><td>Revenue and traffic charts</td><td><span class="badge badge-todo">Next</span></td></tr>
+      </tbody>
+    </table>
+
+    <h3 style="font-size:18px; font-weight:700; margin:40px 0 16px;">🐍 Backend API (FastAPI :8000)</h3>
+    <table class="route-table">
+      <thead><tr><th>Method</th><th>Endpoint</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td><span class="method method-get">GET</span></td><td>/api/v1/health — Status + timestamp</td><td><span class="badge badge-done">Live</span></td></tr>
+        <tr><td><span class="method method-get">GET</span></td><td>/api/v1/sites — List all sites</td><td><span class="badge badge-stub">Stub</span></td></tr>
+        <tr><td><span class="method method-post">POST</span></td><td>/api/v1/sites — Create new site</td><td><span class="badge badge-stub">Stub</span></td></tr>
+        <tr><td><span class="method method-get">GET</span></td><td>/api/v1/sites/{id} — Get site by ID</td><td><span class="badge badge-stub">Stub</span></td></tr>
+        <tr><td><span class="method method-get">GET</span></td><td>/api/v1/sites/by-domain/{domain} — Resolve domain</td><td><span class="badge badge-stub">Stub</span></td></tr>
+        <tr><td><span class="method method-get">GET</span></td><td>/api/v1/posts — List posts (filter by site/status)</td><td><span class="badge badge-stub">Stub</span></td></tr>
+        <tr><td><span class="method method-post">POST</span></td><td>/api/v1/posts — Create post</td><td><span class="badge badge-stub">Stub</span></td></tr>
+        <tr><td><span class="method method-post">POST</span></td><td>/api/v1/content/generate — Trigger AI article</td><td><span class="badge badge-stub">Stub</span></td></tr>
+        <tr><td><span class="method method-post">POST</span></td><td>/api/v1/content/research — Trigger keyword research</td><td><span class="badge badge-stub">Stub</span></td></tr>
+        <tr><td><span class="method method-get">GET</span></td><td>/api/v1/content/calendar/{site_id} — Content calendar</td><td><span class="badge badge-stub">Stub</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============================================ -->
+<!-- FLOW DIAGRAMS -->
+<!-- ============================================ -->
+<section class="section" id="flows">
+  <div class="container">
+    <div class="stag">// 05 — Data Flow Diagrams</div>
+    <h2 class="stitle">How Data Moves Through the System</h2>
+    <p class="ssub">Three key flows — visitor request, user authentication, and AI content generation.</p>
+
+    <!-- FLOW 1: Visitor Request -->
+    <h3 style="font-size:18px; font-weight:700; margin-bottom:20px;">Flow 1: Visitor Hits Landing Page</h3>
+    <div class="flow-diagram" style="margin-bottom:40px;">
+      <div class="flow-row"><div class="flow-box purple">🌐 Browser<small>blognet.ai</small></div></div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">DNS lookup</div></div>
+      <div class="flow-row"><div class="flow-box green">☁️ Cloudflare<small>CDN cache check</small></div></div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">Cache MISS → forward</div></div>
+      <div class="flow-row"><div class="flow-box blue">⚙️ Caddy :80<small>Reads path: / → forward to frontend</small></div></div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">reverse_proxy frontend:3000</div></div>
+      <div class="flow-row"><div class="flow-box purple">⚛️ Next.js Middleware<small>Checks auth → no user → allow landing page</small></div></div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">Render page.tsx</div></div>
+      <div class="flow-row"><div class="flow-box green">✨ Landing Page<small>Hero + Features + CTA → SSR HTML returned</small></div></div>
+    </div>
+
+    <!-- FLOW 2: Auth -->
+    <h3 style="font-size:18px; font-weight:700; margin-bottom:20px;">Flow 2: User Login → Dashboard</h3>
+    <div class="flow-diagram" style="margin-bottom:40px;">
+      <div class="flow-row">
+        <div class="flow-box purple">📝 /auth/login<small>User enters email + password</small></div>
+      </div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">supabase.auth.signInWithPassword()</div></div>
+      <div class="flow-row">
+        <div class="flow-box green">🔐 Supabase Auth<small>Validates credentials → returns JWT session</small></div>
+      </div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">Set session cookies</div></div>
+      <div class="flow-row">
+        <div class="flow-box blue">🔄 Next.js Middleware<small>Detects user on auth page → redirect</small></div>
+      </div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">302 redirect to /dashboard</div></div>
+      <div class="flow-row">
+        <div class="flow-box purple">📊 /dashboard<small>Server reads user from Supabase → renders dashboard</small></div>
+      </div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">Shows sidebar + stats + empty state</div></div>
+      <div class="flow-row">
+        <div class="flow-box yellow">🎯 User Creates Site<small>/dashboard/sites → picks niche, domain, template</small></div>
+      </div>
+    </div>
+
+    <!-- FLOW 3: Content Generation -->
+    <h3 style="font-size:18px; font-weight:700; margin-bottom:20px;">Flow 3: AI Content Generation Pipeline</h3>
+    <div class="flow-diagram">
+      <div class="flow-row">
+        <div class="flow-box yellow" style="min-width:280px;">⏰ Celery Beat Schedule<small>Daily at 4 AM UTC · or manual trigger from dashboard</small></div>
+      </div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">Dispatches task via Redis</div></div>
+      <div class="flow-row">
+        <div class="flow-box red" style="min-width:280px;">⚡ Redis Queue<small>Task: content_agent.generate_article(site_id)</small></div>
+      </div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">Worker picks up task</div></div>
+      <div class="flow-row">
+        <div class="flow-box purple" style="min-width:280px;">🔍 Step 1: Pick Keyword<small>From content_calendar (highest priority, status=pending)</small></div>
+      </div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-row">
+        <div class="flow-box blue" style="min-width:280px;">🌐 Step 2: Research Topic<small>Web search tool → gather data + sources</small></div>
+      </div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-row">
+        <div class="flow-box yellow" style="min-width:280px;">✍️ Step 3: Write Article<small>Claude Sonnet → 1500-3000 words SEO article</small></div>
+      </div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-row">
+        <div class="flow-box green" style="min-width:280px;">🧪 Step 4: Quality Score<small>Claude Haiku self-review → score 0-100</small></div>
+      </div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">Score determines routing</div></div>
+      <div class="flow-row">
+        <div class="flow-box green" style="min-width:160px;">≥ 90<small>Auto-publish</small></div>
+        <div class="flow-box yellow" style="min-width:160px;">75–89<small>Review queue</small></div>
+        <div class="flow-box red" style="min-width:160px;">&lt; 75<small>Manual only</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================ -->
+<!-- MIDDLEWARE FLOW -->
+<!-- ============================================ -->
+<section class="section">
+  <div class="container">
+    <div class="stag">// 06 — Auth & Routing Logic</div>
+    <h2 class="stitle">Middleware Decision Tree</h2>
+    <p class="ssub">How every incoming request is handled based on auth state.</p>
+
+    <div class="flow-diagram">
+      <div class="flow-row">
+        <div class="flow-box purple" style="min-width:300px;">📥 Incoming Request<small>Any path on blognet.ai</small></div>
+      </div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">Next.js middleware runs</div></div>
+      <div class="flow-row">
+        <div class="flow-box blue" style="min-width:300px;">🔍 Check Supabase Session<small>supabase.auth.getUser()</small></div>
+      </div>
+      <div class="flow-arrow">↓<div class="flow-arrow-label">User found?</div></div>
+
+      <div class="flow-row" style="gap:40px;">
+        <!-- No User Branch -->
+        <div style="text-align:center;">
+          <div class="flow-box red" style="margin-bottom:12px;">❌ No User</div>
+          <div class="flow-arrow" style="padding:4px 0;">↓</div>
+          <div class="flow-row" style="gap:8px; margin-bottom:0;">
+            <div class="flow-box green" style="min-width:120px; font-size:11px;">/ → Allow<small>Landing page</small></div>
+            <div class="flow-box green" style="min-width:120px; font-size:11px;">/auth/* → Allow<small>Login/Signup</small></div>
+            <div class="flow-box red" style="min-width:120px; font-size:11px;">/dashboard/*<small>→ Redirect /auth/login</small></div>
+          </div>
+        </div>
+
+        <!-- Has User Branch -->
+        <div style="text-align:center;">
+          <div class="flow-box green" style="margin-bottom:12px;">✅ Has User</div>
+          <div class="flow-arrow" style="padding:4px 0;">↓</div>
+          <div class="flow-row" style="gap:8px; margin-bottom:0;">
+            <div class="flow-box yellow" style="min-width:120px; font-size:11px;">/ → Redirect<small>→ /dashboard</small></div>
+            <div class="flow-box yellow" style="min-width:120px; font-size:11px;">/auth/* → Redirect<small>→ /dashboard</small></div>
+            <div class="flow-box green" style="min-width:120px; font-size:11px;">/dashboard/*<small>→ Allow</small></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================ -->
+<!-- TECH STACK -->
+<!-- ============================================ -->
+<section class="section">
+  <div class="container">
+    <div class="stag">// 07 — Technologies Used</div>
+    <h2 class="stitle">Tech Stack (Phase 1)</h2>
+    <p class="ssub">Every technology currently in the project.</p>
+
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">⚛️</div>
+        <div class="card-title">Next.js 14 (App Router)</div>
+        <div class="card-body">
+          SSR + static pages · Domain-based routing for blog sites · Tailwind CSS for styling · Middleware for auth protection · Standalone Docker output
+        </div>
+        <div class="tech-row" style="margin-top:12px;">
+          <span class="tech-pill">TypeScript</span>
+          <span class="tech-pill">Tailwind CSS</span>
+          <span class="tech-pill">App Router</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔐</div>
+        <div class="card-title">Supabase</div>
+        <div class="card-body">
+          Authentication (email/password, OAuth) · PostgreSQL database · Row Level Security · File storage · Replaces self-hosted Postgres + custom auth
+        </div>
+        <div class="tech-row" style="margin-top:12px;">
+          <span class="tech-pill">@supabase/ssr</span>
+          <span class="tech-pill">@supabase/supabase-js</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🐍</div>
+        <div class="card-title">FastAPI</div>
+        <div class="card-body">
+          Thin REST API layer · Swagger docs auto-generated at /api/docs · CORS configured · Pydantic models for request/response validation · Triggers Celery tasks
+        </div>
+        <div class="tech-row" style="margin-top:12px;">
+          <span class="tech-pill">Python 3.12</span>
+          <span class="tech-pill">Uvicorn</span>
+          <span class="tech-pill">Pydantic v2</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🤖</div>
+        <div class="card-title">Celery + Redis</div>
+        <div class="card-body">
+          Background AI task processing · Redis as message broker and result backend · Beat scheduler for cron jobs · Keyword agent (weekly) · Content agent (daily)
+        </div>
+        <div class="tech-row" style="margin-top:12px;">
+          <span class="tech-pill">Celery 5.4</span>
+          <span class="tech-pill">Redis 7</span>
+          <span class="tech-pill">Beat Scheduler</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🐳</div>
+        <div class="card-title">Docker Compose</div>
+        <div class="card-body">
+          5 services on one network · Hot-reload in development · Multi-stage production builds · Volume mounts for persistence · Environment variables from .env
+        </div>
+        <div class="tech-row" style="margin-top:12px;">
+          <span class="tech-pill">Docker</span>
+          <span class="tech-pill">Compose</span>
+          <span class="tech-pill">Alpine images</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔒</div>
+        <div class="card-title">Caddy</div>
+        <div class="card-body">
+          Reverse proxy for all services · Automatic SSL certificate management · Path-based routing (/api → backend, everything else → frontend) · Zero-config HTTPS
+        </div>
+        <div class="tech-row" style="margin-top:12px;">
+          <span class="tech-pill">Caddy 2</span>
+          <span class="tech-pill">Auto-SSL</span>
+          <span class="tech-pill">Let's Encrypt</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================ -->
+<!-- BUILD STATUS -->
+<!-- ============================================ -->
+<section class="section" id="status">
+  <div class="container">
+    <div class="stag">// 08 — Build Status</div>
+    <h2 class="stitle">Phase 1 Progress</h2>
+    <p class="ssub">What's done, what's a stub, and what's next.</p>
+
+    <div class="pipeline">
+      <div class="pipeline-step">
+        <div class="step-num" style="border-color:var(--green); color:var(--green);">✓</div>
+        <div class="step-body">
+          <div class="step-title">Project Structure & Docker <span class="badge badge-done">Done</span></div>
+          <div class="step-desc">Docker Compose with 5 services, Caddyfile, .env.example, .gitignore. All containers can build and start with a single command.</div>
+        </div>
+      </div>
+      <div class="pipeline-step">
+        <div class="step-num" style="border-color:var(--green); color:var(--green);">✓</div>
+        <div class="step-body">
+          <div class="step-title">Next.js Frontend Foundation <span class="badge badge-done">Done</span></div>
+          <div class="step-desc">Landing page with animated hero, features grid, and CTA. Auth pages (login/signup) with Supabase integration. Dashboard with sidebar navigation and stats overview. Middleware for auth-based routing.</div>
+        </div>
+      </div>
+      <div class="pipeline-step">
+        <div class="step-num" style="border-color:var(--yellow); color:var(--yellow);">◐</div>
+        <div class="step-body">
+          <div class="step-title">FastAPI Backend <span class="badge badge-stub">Stubs</span></div>
+          <div class="step-desc">Health endpoint live. Sites, posts, and content AI endpoints are stubbed with Pydantic models — need Supabase integration wired in for actual data.</div>
+        </div>
+      </div>
+      <div class="pipeline-step">
+        <div class="step-num" style="border-color:var(--yellow); color:var(--yellow);">◐</div>
+        <div class="step-body">
+          <div class="step-title">Celery Workers <span class="badge badge-stub">Stubs</span></div>
+          <div class="step-desc">Celery app configured with Redis broker and Beat schedule. Keyword and content agent tasks are stubbed — need Claude API integration for actual AI generation.</div>
+        </div>
+      </div>
+      <div class="pipeline-step">
+        <div class="step-num" style="border-color:var(--red); color:var(--red);">○</div>
+        <div class="step-body">
+          <div class="step-title">Dashboard Sub-Pages <span class="badge badge-todo">Next</span></div>
+          <div class="step-desc">Sites management page, content calendar, analytics dashboard, shorts management, sponsor CRM — all dashboard sub-routes.</div>
+        </div>
+      </div>
+      <div class="pipeline-step">
+        <div class="step-num" style="border-color:var(--red); color:var(--red);">○</div>
+        <div class="step-body">
+          <div class="step-title">Supabase Database Schema <span class="badge badge-todo">Next</span></div>
+          <div class="step-desc">Create tables (sites, posts, analytics, shorts, sponsors, templates) in Supabase with RLS policies. Wire backend to read/write to these tables.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<div class="footer">
+  BlogNet AI — Phase 1 Architecture Report · Generated March 2026 · v1.0
+</div>
+
+<script>
+  // Scroll animations
+  window.addEventListener('load', () => {
+    const sections = document.querySelectorAll('.section');
+    sections.forEach(s => s.classList.add('will-animate'));
+    const obs = new IntersectionObserver(entries => {
+      entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+    }, { threshold: 0.05 });
+    sections.forEach(s => obs.observe(s));
+  });
+
+  // Active nav
+  const links = document.querySelectorAll('.topbar-links a');
+  const sects = document.querySelectorAll('[id]');
+  window.addEventListener('scroll', () => {
+    let cur = '';
+    sects.forEach(s => { if (scrollY >= s.offsetTop - 120) cur = s.id; });
+    links.forEach(l => l.style.color = l.getAttribute('href') === '#' + cur ? 'var(--accent)' : '');
+  });
+</script>
+</body>
+</html>
