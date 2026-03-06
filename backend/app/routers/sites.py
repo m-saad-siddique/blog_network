@@ -1,8 +1,13 @@
 """Sites API endpoints — CRUD for blog sites."""
 
-from fastapi import APIRouter, HTTPException, Header
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from typing import Optional
+import os
+import re
+import uuid
+
+from app.auth import get_current_user_id
 from app.supabase_client import get_supabase
 
 router = APIRouter()
@@ -28,30 +33,27 @@ class SiteUpdate(BaseModel):
 
 
 @router.get("/sites")
-async def list_sites(user_id: Optional[str] = None):
-    """List all sites, optionally filtered by user_id."""
+async def list_sites(user_id: str = Depends(get_current_user_id)):
+    """List all sites for the current user."""
     sb = get_supabase()
-    query = sb.table("sites").select("*, templates(slug, name)")
-
-    if user_id:
-        query = query.eq("user_id", user_id)
-
-    result = query.order("created_at", desc=True).execute()
+    result = (
+        sb.table("sites")
+        .select("*, templates(slug, name)")
+        .eq("user_id", user_id)
+        .order("created_at", desc=True)
+        .execute()
+    )
     return {"sites": result.data, "total": len(result.data)}
 
 
-import re
-import uuid
-
 @router.post("/sites")
-async def create_site(site: SiteCreate):
+async def create_site(site: SiteCreate, user_id: str = Depends(get_current_user_id)):
     """Create a new blog site."""
     sb = get_supabase()
 
     domain = site.domain
     if not domain:
-        import os
-        slug = re.sub(r'[^a-z0-9]+', '-', site.name.lower()).strip('-')
+        slug = re.sub(r"[^a-z0-9]+", "-", site.name.lower()).strip("-")
         if not slug:
             slug = "site"
         unique_suffix = uuid.uuid4().hex[:6]
@@ -59,6 +61,7 @@ async def create_site(site: SiteCreate):
         domain = f"{slug}-{unique_suffix}.{root_domain}"
 
     data = {
+        "user_id": user_id,
         "domain": domain,
         "name": site.name,
         "niche": site.niche,
@@ -77,13 +80,14 @@ async def create_site(site: SiteCreate):
 
 
 @router.get("/sites/{site_id}")
-async def get_site(site_id: str):
+async def get_site(site_id: str, user_id: str = Depends(get_current_user_id)):
     """Get a specific site by ID."""
     sb = get_supabase()
     result = (
         sb.table("sites")
         .select("*, templates(slug, name, default_config)")
         .eq("id", site_id)
+        .eq("user_id", user_id)
         .single()
         .execute()
     )
@@ -95,7 +99,7 @@ async def get_site(site_id: str):
 
 
 @router.patch("/sites/{site_id}")
-async def update_site(site_id: str, site: SiteUpdate):
+async def update_site(site_id: str, site: SiteUpdate, user_id: str = Depends(get_current_user_id)):
     """Update a site."""
     sb = get_supabase()
     update_data = {k: v for k, v in site.model_dump().items() if v is not None}
@@ -103,7 +107,13 @@ async def update_site(site_id: str, site: SiteUpdate):
     if not update_data:
         raise HTTPException(status_code=400, detail="No fields to update")
 
-    result = sb.table("sites").update(update_data).eq("id", site_id).execute()
+    result = (
+        sb.table("sites")
+        .update(update_data)
+        .eq("id", site_id)
+        .eq("user_id", user_id)
+        .execute()
+    )
 
     if not result.data:
         raise HTTPException(status_code=404, detail="Site not found")
@@ -112,15 +122,19 @@ async def update_site(site_id: str, site: SiteUpdate):
 
 
 @router.delete("/sites/{site_id}")
-async def delete_site(site_id: str):
+async def delete_site(site_id: str, user_id: str = Depends(get_current_user_id)):
     """Delete a site (soft delete — sets status to 'deleted')."""
     sb = get_supabase()
     result = (
         sb.table("sites")
         .update({"status": "deleted"})
         .eq("id", site_id)
+        .eq("user_id", user_id)
         .execute()
     )
+    if not result.data:
+        raise HTTPException(status_code=404, detail="Site not found")
+
     return {"message": "Site deleted", "id": site_id}
 
 

@@ -10,7 +10,7 @@ import os
 
 load_dotenv()
 
-from app.routers import health, sites, posts, content
+from app.routers import health, sites, posts, content, publishing
 
 app = FastAPI(
     title="BlogNet AI API",
@@ -36,6 +36,7 @@ app.include_router(health.router, prefix="/api/v1", tags=["Health"])
 app.include_router(sites.router, prefix="/api/v1", tags=["Sites"])
 app.include_router(posts.router, prefix="/api/v1", tags=["Posts"])
 app.include_router(content.router, prefix="/api/v1", tags=["Content AI"])
+app.include_router(publishing.router, prefix="/api/v1", tags=["Publishing"])
 
 
 @app.get("/")

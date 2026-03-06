@@ -1,9 +1,12 @@
 """Content AI endpoints — triggers AI tasks and manages content calendar."""
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from typing import Optional
+
+from app.auth import get_current_user_id
 from app.supabase_client import get_supabase
+from app.tasks import get_celery
 
 router = APIRouter()
 
@@ -18,31 +21,48 @@ class CalendarCreate(BaseModel):
     scheduled_date: Optional[str] = None
 
 
+def _assert_site_owned(site_id: str, user_id: str) -> None:
+    """Ensure a site belongs to current user."""
+    sb = get_supabase()
+    owned_site = (
+        sb.table("sites").select("id").eq("id", site_id).eq("user_id", user_id).limit(1).execute()
+    )
+    if not owned_site.data:
+        raise HTTPException(status_code=403, detail="You do not have access to this site")
+
+
 @router.post("/content/generate")
-async def trigger_content_generation(site_id: str):
+async def trigger_content_generation(site_id: str, user_id: str = Depends(get_current_user_id)):
     """Trigger AI article generation for a specific site."""
-    # TODO: Queue Celery task
-    # from workers.celery_app import app
-    # app.send_task("agents.content_agent.generate_article", args=[site_id])
+    _assert_site_owned(site_id, user_id)
+    task = get_celery().send_task("agents.content_agent.generate_article", args=[site_id])
     return {
         "message": f"Content generation queued for site {site_id}",
         "status": "queued",
+        "task_id": task.id,
     }
 
 
 @router.post("/content/research")
-async def trigger_keyword_research(site_id: str):
+async def trigger_keyword_research(site_id: str, user_id: str = Depends(get_current_user_id)):
     """Trigger keyword research for a specific site."""
-    # TODO: Queue Celery task
+    _assert_site_owned(site_id, user_id)
+    task = get_celery().send_task("agents.keyword_agent.research_keywords", args=[site_id])
     return {
         "message": f"Keyword research queued for site {site_id}",
         "status": "queued",
+        "task_id": task.id,
     }
 
 
 @router.get("/content/calendar/{site_id}")
-async def get_content_calendar(site_id: str, status: Optional[str] = None):
+async def get_content_calendar(
+    site_id: str,
+    status: Optional[str] = None,
+    user_id: str = Depends(get_current_user_id),
+):
     """Get the content calendar for a site."""
+    _assert_site_owned(site_id, user_id)
     sb = get_supabase()
     query = sb.table("content_calendar").select("*, posts(title, slug, status)").eq("site_id", site_id)
 
@@ -54,8 +74,9 @@ async def get_content_calendar(site_id: str, status: Optional[str] = None):
 
 
 @router.post("/content/calendar")
-async def add_to_calendar(entry: CalendarCreate):
+async def add_to_calendar(entry: CalendarCreate, user_id: str = Depends(get_current_user_id)):
     """Add a keyword to the content calendar."""
+    _assert_site_owned(entry.site_id, user_id)
     sb = get_supabase()
     result = sb.table("content_calendar").insert(entry.model_dump()).execute()
 
