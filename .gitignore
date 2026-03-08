@@ -1,15 +1,43 @@
-# BlogNet AI
+# Dependencies
 node_modules/
+.pnp
+.pnp.js
+
+# Next.js
 .next/
+out/
+dist/
+build/
+
+# Python
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+.celery/
+
+# Environment — NEVER commit these
 .env
 .env.local
 .env.*.local
+*.env
 !.env.example
-.DS_Store
-*.log
-dist/
-build/
-.celery/
 
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# Misc
+.claude/
+memory/
